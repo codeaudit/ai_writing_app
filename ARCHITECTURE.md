@@ -1,150 +1,310 @@
-# Writing App Architecture
+# Architecture
 
 ## Overview
-The Writing App is a sophisticated AI-powered writing assistant built with Next.js, React, and TypeScript. It features a modern, responsive UI with advanced chat capabilities, document management, and AI model integration.
 
-## Core Components
+This is an AI-powered writing application built with Next.js 15, React 19, and TypeScript. It provides a three-panel editor interface (document navigation, markdown editor, AI chat) with multi-LLM support, document management, versioning, and an optional Electron desktop wrapper.
 
-### 1. AI Chat System
-The application's primary interface is built around the `AIChat` component (`src/components/ai-chat.tsx`), which provides:
+## Tech Stack
 
-- **Chat Interface**: A dynamic chat system supporting:
-  - Real-time message streaming
-  - Message branching and threading
-  - Context document integration
-  - Message editing and history
+| Layer | Technology |
+|---|---|
+| Framework | Next.js 15 (App Router, Turbopack) |
+| UI | React 19, Tailwind CSS 4, shadcn/ui (Radix UI) |
+| State | Zustand 5, React Query 5 |
+| API | tRPC 11 (type-safe RPC) |
+| Auth | NextAuth 5 (GitHub, Google OAuth) |
+| Editor | Monaco Editor |
+| LLM | OpenAI, Anthropic, Google Gemini, OpenRouter, Groq |
+| MCP | @modelcontextprotocol/sdk, Smithery SDK |
+| Background Jobs | Inngest |
+| Desktop | Electron |
+| Testing | Jest 29, React Testing Library |
 
-- **UI Features**:
-  - Expandable/collapsible interface
-  - Responsive design with mobile-first approach
-  - Rich text formatting
-  - Code syntax highlighting
-  - Document context integration
+## Directory Structure
 
-### 2. State Management
-The application uses a combination of stores for state management:
-
-- **Document Store**: Manages document-related state
-- **LLM Store**: Handles AI model configuration and settings
-- **AI Chat Store**: Manages chat history and conversation state
-
-### 3. MCP (Model Control Protocol) Integration
-The MCP system provides a flexible way to integrate different AI capabilities:
-
-- **Server Management**:
-  - Dynamic server initialization
-  - Server state tracking
-  - Provider-specific integrations (OpenAI, Anthropic)
-
-- **UI Components**:
-  - `MCPServersIndicator`: Shows active MCP servers
-  - `MCPToggle`: Controls server initialization
-  - `MCPTogglePanel`: Detailed server management interface
-
-### 4. Document Management
-The application includes a robust document management system:
-
-- **Context Integration**:
-  - Document selection for chat context
-  - Real-time document updates
-  - Composition saving and loading
-
-- **Features**:
-  - Document bookmarking
-  - Context-aware suggestions
-  - Document versioning
-
-## Technical Architecture
-
-### 1. Frontend Framework
-- Next.js with App Router
-- React Server Components (RSC)
-- TypeScript for type safety
-- Tailwind CSS for styling
-- Shadcn UI components
-
-### 2. State Management
-- Custom stores using Zustand
-- React Context for theme management
-- Local storage for persistence
-
-### 3. AI Integration
-- Multi-provider support (OpenAI, Anthropic, etc.)
-- Streaming responses
-- Context-aware prompting
-- Model-specific optimizations
-
-### 4. Data Flow
 ```
-User Input → Chat Interface → AI Service → Response Processing → UI Update
+src/
+├── app/                    # Next.js App Router (pages + API routes)
+├── components/             # React components (~100 files)
+│   ├── ui/                 # shadcn/ui primitives (button, dialog, card, etc.)
+│   ├── auth/               # Authentication components
+│   ├── settings/           # Settings panel
+│   ├── schema-form/        # Dynamic form generation
+│   └── magicui/            # Custom animated components
+├── lib/                    # Core services and state
+├── server/                 # Backend logic (tRPC routers)
+├── hooks/                  # Custom React hooks
+├── contexts/               # React Context providers
+├── config/                 # App configuration
+├── domain/                 # Domain models
+├── types/                  # Shared TypeScript types
+├── utils/                  # Utility functions
+└── __tests__/              # Test suites
+
+electron/                   # Electron main/preload scripts
+vault/                      # Document storage (markdown files)
+templates/                  # Prompt templates
+scripts/                    # Build/utility scripts
 ```
 
-### 5. Component Hierarchy
+## Application Layout
+
+The main interface is a resizable three-panel layout:
+
 ```
-AIChat
-├── Header
-│   ├── Model Selector
-│   ├── Context Management
-│   └── Debug Tools
-├── Chat Content
-│   ├── Message Thread
-│   └── Branch Navigation
-└── Input Area
-    ├── Text Input
-    ├── Prompt Enhancement
-    └── MCP Controls
+┌──────────────┬─────────────────────┬──────────────┐
+│  Left Panel  │   Center Panel      │  Right Panel │
+│              │                     │              │
+│  Document    │   Markdown Editor   │   AI Chat    │
+│  Navigation  │   (Monaco)          │              │
+│              │                     │   AI         │
+│  Folder Tree │   Document Content  │   Composer   │
+│  Doc List    │   Preview/Edit      │              │
+│  Search      │                     │   Role       │
+│              │                     │   Switcher   │
+└──────────────┴─────────────────────┴──────────────┘
 ```
 
-## Key Features
+Panels are togglable via keyboard shortcuts (`Ctrl+B` left, `Ctrl+J` right).
 
-### 1. Chat Management
-- Message threading and branching
-- Real-time updates
-- History preservation
-- Context integration
+## Pages & Routing
 
-### 2. AI Capabilities
-- Multiple model support
-- Streaming responses
-- Context-aware responses
-- Prompt enhancement
+| Route | Purpose |
+|---|---|
+| `/` | Main editor (three-panel layout) |
+| `/chat` | Standalone chat interface |
+| `/documents` | Document management |
+| `/history` | Version history browser |
+| `/settings` | Application settings |
+| `/admin` | Admin dashboard |
+| `/protected/*` | Auth-gated routes |
+| `/test-templates` | Template testing |
 
-### 3. Document Integration
-- Context document selection
-- Real-time updates
-- Composition saving
-- Document bookmarking
+## API Layer
 
-### 4. User Experience
-- Responsive design
-- Expandable interface
-- Keyboard shortcuts
-- Loading states
-- Error handling
+### tRPC Routers (`src/server/`)
 
-## Security Considerations
-- API key management
-- Secure document handling
-- User data protection
-- Rate limiting
+Type-safe API endpoints accessed via `@tanstack/react-query`:
 
-## Performance Optimizations
-- Server-side rendering
-- Component lazy loading
-- Efficient state updates
-- Optimized re-renders
+| Router | Responsibility |
+|---|---|
+| `llmRouter` | LLM text generation, streaming, model listing |
+| `documentRouter` | Document CRUD, versioning |
+| `templateRouter` | Template operations |
+| `aiRolesRouter` | AI persona management |
+| `kvCacheRouter` | Key-value cache operations |
+| `jsxVmRouter` | JSX execution sandbox |
+| `foldersRouter` | Folder management |
+| `backlinksRouter` | Document link analysis |
+| `patternsRouter` | Writing pattern detection |
+| `adminRouter` | Admin operations |
+| `configRouter` | Runtime configuration |
 
-## Future Considerations
-- Enhanced MCP capabilities
-- Additional AI providers
-- Advanced document processing
-- Collaborative features
-- Extended context management
+### REST API Routes (`src/app/api/`)
 
-## Development Guidelines
-1. Use TypeScript for all new code
-2. Follow React Server Components patterns
-3. Implement proper error handling
-4. Maintain consistent styling with Tailwind
-5. Document new features and components
-6. Test new functionality thoroughly 
+- `/api/documents/*` — Document CRUD
+- `/api/templates/*` — Template list, save, process, preview
+- `/api/ai-roles/*` — AI role configuration
+- `/api/auth/[...nextauth]` — OAuth callbacks
+- `/api/backlinks/` — Backlink analysis
+- `/api/config/` — Configuration
+- `/api/history/` — Document history
+- `/api/sessions/` — Session management
+- `/api/initialize/` — App bootstrap
+
+## State Management
+
+### Zustand Stores (`src/lib/`)
+
+| Store | Contents |
+|---|---|
+| `store.ts` | Main store: documents, folders, compositions, annotations, versions, search/filter, selections |
+| `session-store.ts` | User session state |
+| `trpc-template-store.ts` | Template state |
+| `trpc-config-store.ts` | Configuration state |
+| `trpc-kv-cache-store.ts` | Key-value cache |
+| `trpc-ai-roles-store.ts` | AI roles state |
+
+Stores use Zustand's `persist` middleware for localStorage persistence and lodash `debounce` for batched server sync.
+
+### React Context
+
+- `ComparisonModeContext` — Document diff/comparison state
+
+## Key Components
+
+| Component | File | Purpose |
+|---|---|---|
+| DocumentNavigation | `document-navigation.tsx` | Folder tree, document list, file operations |
+| MarkdownEditor | `markdown-editor.tsx` | Monaco-based markdown editing |
+| AIChat | `ai-chat.tsx` | Chat with streaming, branching, context docs |
+| AIComposer | `ai-composer.tsx` | AI writing assistant |
+| DirectoryView | `directory-view.tsx` | File system browser |
+| Compositions | `compositions.tsx` | Multi-document project management |
+| HistoryViewer | `history-viewer.tsx` | Version history with diff view |
+| LLMDialog | `llm-dialog.tsx` | Model selector and configuration |
+| AIRoleEditor | `ai-role-editor.tsx` | AI persona customization |
+| AIRoleSwitcher | `ai-role-switcher.tsx` | Active AI role selection |
+| SessionManager | `session-manager.tsx` | Session persistence |
+| AnnotationsNavigator | `annotations-navigator.tsx` | Document annotation management |
+| ThemeToggle | `theme-toggle.tsx` | Dark/light mode toggle |
+
+### Providers (wrapping the app root)
+
+- **ThemeProvider** — next-themes dark/light mode
+- **TRPCProvider** — tRPC client + React Query
+- **AuthProvider** — NextAuth session
+- **ConfigInitializer** — App bootstrap
+
+## AI / LLM Integration
+
+### Multi-Provider Architecture (`src/lib/llm-service.ts`)
+
+Supports multiple LLM providers through a unified interface:
+
+```
+User Request
+    │
+    ▼
+┌─────────────────┐
+│  LLM Service    │
+│  (unified API)  │
+├─────────────────┤
+│ Provider Router  │
+├────┬────┬───────┤
+│    │    │       │
+▼    ▼    ▼       ▼
+OpenAI  Anthropic  Gemini  OpenRouter/Groq
+```
+
+**Supported models include:**
+- OpenAI: gpt-4o, gpt-4-turbo, gpt-4
+- Anthropic: claude-3.7-sonnet, claude-3.5-sonnet, claude-3.5-haiku
+- Google: gemini-2.0-flash variants
+- OpenRouter: Optimus Alpha, Mistral, Llama, DeepSeek, and others
+- Groq: QwQ, Llama, DeepSeek variants
+
+**Default configuration:** OpenAI gpt-4o, temperature 0.7, max tokens 1000.
+
+### MCP (Model Context Protocol)
+
+- `mcp-service.ts` — Core MCP client service
+- `mcp-server-manager.ts` — Server lifecycle management
+- `mcp-server-files.ts` — Server config loading
+- Adapter pattern bridges MCP tools to OpenAI, Anthropic, and Gemini formats
+
+### AI Roles
+
+Pre-configured AI personas (`src/lib/ai-roles.ts`) with custom system prompts that shape the assistant's behavior for different writing tasks.
+
+### Prompt Enhancement
+
+`prompt-enhancement.ts` provides automatic prompt optimization before sending to LLMs.
+
+## Data Storage
+
+### Vault (File System)
+
+Documents are stored as Markdown/MDX files with YAML frontmatter (parsed by `gray-matter`):
+
+```
+vault/
+├── system/           # System configuration files
+├── templates/        # Prompt templates
+├── compositions/     # Multi-document projects
+├── comparing_ideas/  # Comparison snapshots
+├── designs/          # Design documents
+├── examples/         # Example content
+└── output/           # Generated output
+```
+
+### Persistence Layers
+
+| Layer | Mechanism | Use |
+|---|---|---|
+| File system | Vault directory (Markdown/MDX) | Documents, templates, compositions |
+| localStorage | Zustand `persist` middleware | Client-side state |
+| Vercel KV | Optional Redis-like store | Cache, sessions, config |
+| In-memory | React state / Zustand | Chat history, temp state |
+
+## Authentication
+
+NextAuth 5 with OAuth providers:
+
+- **GitHub** and **Google** sign-in
+- JWT-based sessions with user ID injection
+- Middleware protects `/protected/*` routes
+- Sign-in and error pages redirect to `/`
+
+## Background Jobs (Inngest)
+
+Asynchronous tasks orchestrated via Inngest:
+
+- Document analysis
+- Writing improvement suggestions
+- Template generation
+- Narrative analysis
+- Metaphor enhancement
+- Knowledge graph creation
+
+## Electron Desktop App
+
+`electron/main.js` wraps the Next.js app in a native window:
+
+- File system operations (open, save, export)
+- Native menu bar with keyboard shortcuts
+- DevTools toggle
+- Default prompt templates bundled
+
+Key shortcuts: `Ctrl+N` new doc, `Ctrl+O` open, `Ctrl+S` save, `Ctrl+Shift+D` dark mode.
+
+## Styling
+
+- **Tailwind CSS 4** with utility-first approach
+- **CSS variables** (HSL) for theming in `globals.css`
+- **Dark mode** via class strategy (next-themes)
+- **shadcn/ui** components built on Radix UI primitives
+- **Framer Motion** for animations
+- **Tailwind Animate** plugin for additional animation utilities
+
+## Testing
+
+- **Jest 29** with `ts-jest` and `jsdom` environment
+- **React Testing Library** for component tests
+- Path alias support (`@/` mapped to `src/`)
+- Test suites in `src/__tests__/lib/`:
+  - `store.test.ts` — Core store operations
+  - `store-document-operations.test.ts` — Document CRUD
+  - `store-annotations.test.ts` — Annotation logic
+  - `store-compositions.test.ts` — Composition management
+
+## Configuration
+
+| File | Purpose |
+|---|---|
+| `next.config.js` | Turbo, MD loaders, env vars, watched files |
+| `tsconfig.json` | ES2017 target, bundler resolution, `@/*` alias, strict mode |
+| `tailwind.config.ts` | Theme colors (HSL), animations, typography plugin |
+| `jest.config.js` | ts-jest preset, jsdom, path mapping |
+| `postcss.config.mjs` | Tailwind CSS integration |
+| `eslint.config.mjs` | Linting rules |
+
+## Request Flow
+
+```
+Browser
+  │
+  ├── tRPC Client ──► /api/trpc/[trpc] ──► tRPC Router ──► Service Layer
+  │                                                             │
+  ├── REST fetch ───► /api/<resource> ──────────────────────────┤
+  │                                                             │
+  │                                                    ┌────────┴────────┐
+  │                                                    │                 │
+  │                                                File System      LLM APIs
+  │                                                (vault/)       (OpenAI, etc.)
+  │                                                    │                 │
+  │                                                    │           MCP Servers
+  │                                                    │                 │
+  └── Zustand Store ◄──────────────────────────────────┴─────────────────┘
+        (localStorage persist)
+```
